@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Availability Tracker</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+
+        #count {
+            text-align: center;
+            color: #198754;
+            font-size: 22px;
+            margin-bottom: 25px;
+        }
+
+        #members {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+        }
+
+        .member {
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+            transition: 0.3s;
+        }
+
+        .available {
+            background: #d1f7d6;
+            border-left: 5px solid #28a745;
+        }
+
+        .unavailable {
+            background: #e9ecef;
+            border-left: 5px solid #6c757d;
+        }
+
+        .member h3 {
+            color: #333;
+            margin-top: 0;
+        }
+
+        .member p {
+            color: #555;
+        }
+
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        label {
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+
+            #members {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Team Availability Tracker</h1>
+
+    <h3 id="count">Available Members: 0</h3>
+
+    <div id="members">
+        Loading team members...
+    </div>
+
+    <script>
+        async function loadMembers() {
+            try {
+                const response = await fetch('/members');
+
+                if (!response.ok) {
+                    throw new Error('Unable to load members');
+                }
+
+                const members = await response.json();
+
+                const container = document.getElementById('members');
+                container.innerHTML = '';
+
+                let availableCount = 0;
+
+                members.forEach(member => {
+                    if (member.available) {
+                        availableCount++;
+                    }
+
+                    const card = document.createElement('div');
+
+                    card.className = 'member ' +
+                        (member.available ? 'available' : 'unavailable');
+
+                    card.innerHTML = `
+                        <h3>${member.name}</h3>
+                        <p>Role: ${member.role}</p>
+
+                        <label>
+                            <input type="checkbox"
+                                ${member.available ? 'checked' : ''}
+                                onchange="updateMember(${member.id}, this)">
+                            Available
+                        </label>
+                    `;
+
+                    container.appendChild(card);
+                });
+
+                document.getElementById('count').innerText =
+                    'Available Members: ' + availableCount;
+
+            } catch (error) {
+                document.getElementById('members').innerText =
+                    'Error loading members. Please check the server.';
+            }
+        }
+
+        async function updateMember(id, checkbox) {
+            const previousValue = !checkbox.checked;
+
+            try {
+                const response = await fetch('/members/' + id, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        available: checkbox.checked
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Update failed');
+                }
+
+                await loadMembers();
+
+            } catch (error) {
+                checkbox.checked = previousValue;
+                alert('Failed to update availability.');
+            }
+        }
+
+        loadMembers();
+    </script>
+
+</body>
+</html>
